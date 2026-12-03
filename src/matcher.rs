@@ -43,7 +43,7 @@ pub enum Matcher {
     AllOf(Vec<Matcher>),
     /// Matches any path or any header value.
     Any,
-    /// Checks that a header is not present in the request.
+    /// Checks that a header is not present in the request. A header with an empty value is present.
     Missing,
 }
 
@@ -126,7 +126,7 @@ impl Matcher {
                 !header_values.is_empty()
                     && header_values.iter().all(|val| {
                         val.to_str()
-                            .map(|val| self.matches_value(val))
+                            .map(|val| self.matches_value_with_missing(val, false))
                             .unwrap_or(false)
                     })
             }
@@ -140,8 +140,12 @@ impl Matcher {
         }
     }
 
-    #[allow(deprecated)]
     pub(crate) fn matches_value(&self, other: &str) -> bool {
+        self.matches_value_with_missing(other, other.is_empty())
+    }
+
+    #[allow(deprecated)]
+    fn matches_value_with_missing(&self, other: &str, is_missing: bool) -> bool {
         let compare_json_config = assert_json_diff::Config::new(CompareMode::Inclusive);
         match self {
             Matcher::Exact(ref value) => value == other,
@@ -176,9 +180,13 @@ impl Matcher {
                     .unwrap_or(false)
             }
             Matcher::Any => true,
-            Matcher::AnyOf(ref matchers) => matchers.iter().any(|m| m.matches_value(other)),
-            Matcher::AllOf(ref matchers) => matchers.iter().all(|m| m.matches_value(other)),
-            Matcher::Missing => other.is_empty(),
+            Matcher::AnyOf(ref matchers) => matchers
+                .iter()
+                .any(|m| m.matches_value_with_missing(other, is_missing)),
+            Matcher::AllOf(ref matchers) => matchers
+                .iter()
+                .all(|m| m.matches_value_with_missing(other, is_missing)),
+            Matcher::Missing => is_missing,
         }
     }
 }

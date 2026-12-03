@@ -934,6 +934,11 @@ fn test_any_of_missing_match_header() {
 
     let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via: one\r\nVia: wrong\r\n");
     assert!(status_line.starts_with("HTTP/1.1 501 "));
+
+    for headers in ["Via: \r\n", "Via: one\r\nVia: \r\n"] {
+        let (status_line, _, _) = request(s.host_with_port(), "GET /", headers);
+        assert!(status_line.starts_with("HTTP/1.1 501 "));
+    }
 }
 
 #[test]
@@ -1006,6 +1011,9 @@ fn test_all_of_missing_match_header() {
         .create();
 
     let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via: one\r\n");
+    assert!(status_line.starts_with("HTTP/1.1 501 "));
+
+    let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via: \r\n");
     assert!(status_line.starts_with("HTTP/1.1 501 "));
 
     let (status_line, _, _) = request(
