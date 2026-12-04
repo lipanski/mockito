@@ -937,6 +937,31 @@ fn test_any_of_missing_match_header() {
 }
 
 #[test]
+fn test_any_of_missing_match_header_present_but_empty() {
+    // A header that is present but has an empty value must be treated as
+    // present, so `Matcher::Missing` must not match it.
+    let mut s = Server::new();
+    s.mock("GET", "/")
+        .match_header(
+            "Via",
+            Matcher::AnyOf(vec![Matcher::Exact("one".into()), Matcher::Missing]),
+        )
+        .create();
+
+    let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via:\r\n");
+    assert!(status_line.starts_with("HTTP/1.1 501 "));
+
+    let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via: \r\n");
+    assert!(status_line.starts_with("HTTP/1.1 501 "));
+
+    let (status_line, _, _) = request(s.host_with_port(), "GET /", "Via: one\r\n");
+    assert!(status_line.starts_with("HTTP/1.1 200 "));
+
+    let (status_line, _, _) = request(s.host_with_port(), "GET /", "NotVia: one\r\n");
+    assert!(status_line.starts_with("HTTP/1.1 200 "));
+}
+
+#[test]
 fn test_all_of_match_header() {
     let mut s = Server::new();
     s.mock("GET", "/")

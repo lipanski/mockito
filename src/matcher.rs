@@ -126,10 +126,22 @@ impl Matcher {
                 !header_values.is_empty()
                     && header_values.iter().all(|val| {
                         val.to_str()
-                            .map(|val| self.matches_value(val))
+                            .map(|val| self.matches_header_value(val))
                             .unwrap_or(false)
                     })
             }
+        }
+    }
+
+    // Like `matches_value`, but used when matching against an existing header
+    // value. Because the header name is present (even if its value is empty), a
+    // `Missing` matcher must never match here.
+    fn matches_header_value(&self, other: &str) -> bool {
+        match self {
+            Matcher::Missing => false,
+            Matcher::AnyOf(ref matchers) => matchers.iter().any(|m| m.matches_header_value(other)),
+            Matcher::AllOf(ref matchers) => matchers.iter().all(|m| m.matches_header_value(other)),
+            _ => self.matches_value(other),
         }
     }
 
