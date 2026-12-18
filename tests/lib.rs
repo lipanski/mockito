@@ -2212,7 +2212,7 @@ fn test_server_pool() {
 
             let s = servers.last_mut().unwrap();
             let m = s.mock("GET", "/pool").create();
-            let (_, _, _) = request_with_body(&s.host_with_port(), "GET /pool", "", "");
+            let (_, _, _) = request_with_body(s.host_with_port(), "GET /pool", "", "");
             m.assert();
         }
     }
@@ -2232,7 +2232,7 @@ async fn test_server_pool_async() {
 
             let s = servers.last_mut().unwrap();
             let m = s.mock("GET", "/pool").create_async().await;
-            let (_, _, _) = request_with_body(&s.host_with_port(), "GET /pool", "", "");
+            let (_, _, _) = request_with_body(s.host_with_port(), "GET /pool", "", "");
             m.assert_async().await;
         }
     }
