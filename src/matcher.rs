@@ -221,8 +221,8 @@ impl fmt::Display for PathAndQueryMatcher {
     #[allow(clippy::write_with_newline)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PathAndQueryMatcher::Unified(matcher) => write!(f, "{}\r\n", &matcher),
-            PathAndQueryMatcher::Split(path, query) => write!(f, "{}?{}\r\n", &path, &query),
+            PathAndQueryMatcher::Unified(matcher) => write!(f, "{}\r\n", matcher),
+            PathAndQueryMatcher::Split(path, query) => write!(f, "{}?{}\r\n", path, query),
         }
     }
 }

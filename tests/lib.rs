@@ -24,7 +24,7 @@ fn request_stream<S: Display, StrOrBytes: AsRef<[u8]>>(
 ) -> TcpStream {
     let host = host.to_string();
     let mut stream =
-        TcpStream::connect(&host).unwrap_or_else(|_| panic!("couldn't connect to {}", &host));
+        TcpStream::connect(&host).unwrap_or_else(|_| panic!("couldn't connect to {}", host));
     let mut message: Binary = Vec::new();
     for b in [route, " HTTP/", version, "\r\n", headers, "\r\n"]
         .join("")
