@@ -1,4 +1,5 @@
 #![warn(missing_docs)]
+#![allow(clippy::needless_doctest_main)]
 #![doc(
     html_logo_url = "https://raw.githubusercontent.com/lipanski/mockito/master/docs/logo-black-100.png"
 )]
