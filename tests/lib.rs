@@ -2389,3 +2389,19 @@ async fn test_join_all_async() {
 
     let _results = futures::future::join_all(futures).await;
 }
+
+#[test]
+#[should_panic(expected = "already been created")]
+fn test_modify_mock_after_creation() {
+    let mut s = Server::new();
+    let mock = s.mock("GET", "/").create();
+    mock.with_body("");
+}
+
+#[test]
+#[should_panic(expected = "already been created")]
+fn test_double_create() {
+    let mut s = Server::new();
+    let mock = s.mock("GET", "/").create();
+    mock.create();
+}
