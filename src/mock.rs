@@ -741,6 +741,10 @@ impl Mock {
     /// ```
     ///
     pub fn create(mut self) -> Mock {
+        if self.created {
+            panic!("mock has already been created");
+        }
+
         let remote_mock = RemoteMock::new(self.inner.clone());
         let state = self.state.clone();
         let mut state = state.write().unwrap();
@@ -755,6 +759,10 @@ impl Mock {
     /// Same as `Mock::create` but async.
     ///
     pub async fn create_async(mut self) -> Mock {
+        if self.created {
+            panic!("mock has already been created");
+        }
+
         let remote_mock = RemoteMock::new(self.inner.clone());
         let state = self.state.clone();
         let mut state = state.write().unwrap();
