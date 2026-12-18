@@ -1,3 +1,5 @@
+#![allow(clippy::unnecessary_to_owned)]
+
 #[macro_use]
 extern crate serde_json;
 
@@ -24,7 +26,7 @@ fn request_stream<S: Display, StrOrBytes: AsRef<[u8]>>(
 ) -> TcpStream {
     let host = host.to_string();
     let mut stream =
-        TcpStream::connect(&host).unwrap_or_else(|_| panic!("couldn't connect to {}", &host));
+        TcpStream::connect(&host).unwrap_or_else(|_| panic!("couldn't connect to {}", host));
     let mut message: Binary = Vec::new();
     for b in [route, " HTTP/", version, "\r\n", headers, "\r\n"]
         .join("")
@@ -1060,7 +1062,6 @@ fn test_large_utf8_body() {
         .sample_iter(&Alphanumeric)
         .map(char::from)
         .take(3 * 1024) // Must be larger than the request read buffer
-        .map(char::from)
         .collect();
 
     s.mock("GET", "/").with_body(&mock_body).create();
@@ -2212,7 +2213,7 @@ fn test_server_pool() {
 
             let s = servers.last_mut().unwrap();
             let m = s.mock("GET", "/pool").create();
-            let (_, _, _) = request_with_body(&s.host_with_port(), "GET /pool", "", "");
+            let (_, _, _) = request_with_body(s.host_with_port(), "GET /pool", "", "");
             m.assert();
         }
     }
@@ -2232,7 +2233,7 @@ async fn test_server_pool_async() {
 
             let s = servers.last_mut().unwrap();
             let m = s.mock("GET", "/pool").create_async().await;
-            let (_, _, _) = request_with_body(&s.host_with_port(), "GET /pool", "", "");
+            let (_, _, _) = request_with_body(s.host_with_port(), "GET /pool", "", "");
             m.assert_async().await;
         }
     }

@@ -1,4 +1,5 @@
 #![warn(missing_docs)]
+#![allow(clippy::needless_doctest_main)]
 #![doc(
     html_logo_url = "https://raw.githubusercontent.com/lipanski/mockito/master/docs/logo-black-100.png"
 )]
@@ -23,7 +24,7 @@
 //!
 //! Add `mockito` to your `Cargo.toml` and start mocking:
 //!
-//! ```
+//! ```no_run
 //! #[cfg(test)]
 //! mod tests {
 //!   #[test]
@@ -47,7 +48,7 @@
 //!     // `content-type: text/plain` header and the body "world".
 //!
 //!     // You can use `Mock::assert` to verify that your mock was called
-//!     // mock.assert();
+//!     mock.assert();
 //!   }
 //! }
 //! ```
@@ -58,7 +59,7 @@
 //!
 //! Use **matchers** to handle requests to the same endpoint in a different way:
 //!
-//! ```
+//! ```no_run
 //! #[cfg(test)]
 //! mod tests {
 //!   #[test]
@@ -84,7 +85,7 @@
 //!
 //! Start **multiple servers** to simulate requests to different hosts:
 //!
-//! ```
+//! ```no_run
 //! #[cfg(test)]
 //! mod tests {
 //!   #[test]
@@ -103,7 +104,7 @@
 //!
 //! Write **async** tests (make sure to use the `_async` methods!):
 //!
-//! ```
+//! ```no_run
 //! #[cfg(test)]
 //! mod tests {
 //! # use mockito::Server;
@@ -116,15 +117,15 @@
 //!     let (m1, m2) = futures::join!(m1, m2);
 //!
 //!     // You can use `Mock::assert_async` to verify that your mock was called
-//!     // m1.assert_async().await;
-//!     // m2.assert_async().await;
+//!     m1.assert_async().await;
+//!     m2.assert_async().await;
 //!   }
 //! }
 //! ```
 //!
 //! Start a **stand-alone server** on a dedicated port:
 //!
-//! ```
+//! ```no_run
 //! fn main() {
 //!     let opts = mockito::ServerOpts {
 //!         host: "0.0.0.0",
@@ -135,7 +136,7 @@
 //!
 //!     let _m = server.mock("GET", "/").with_body("hello world").create();
 //!
-//!     // loop {}
+//!     loop {}
 //! }
 //! ```
 //!
@@ -714,7 +715,7 @@
 //! If you'd like to activate the debug output, introduce the [env_logger](https://crates.rs/crates/env_logger) crate
 //! to your project and initialize it before each test that needs debugging:
 //!
-//! ```
+//! ```no_run
 //! #[test]
 //! fn example_test() {
 //!     let _ = env_logger::try_init();
