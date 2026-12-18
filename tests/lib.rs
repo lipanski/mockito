@@ -1062,7 +1062,6 @@ fn test_large_utf8_body() {
         .sample_iter(&Alphanumeric)
         .map(char::from)
         .take(3 * 1024) // Must be larger than the request read buffer
-        .map(char::from)
         .collect();
 
     s.mock("GET", "/").with_body(&mock_body).create();
