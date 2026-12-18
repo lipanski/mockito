@@ -47,7 +47,7 @@ pub enum Matcher {
     Missing,
 }
 
-impl<'a> From<&'a str> for Matcher {
+impl From<&str> for Matcher {
     fn from(value: &str) -> Self {
         Matcher::Exact(value.to_string())
     }
