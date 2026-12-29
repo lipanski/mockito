@@ -1275,6 +1275,41 @@ async fn test_server_with_assert_on_drop_defaults_to_one_hit_async() {
 }
 
 #[test]
+fn test_server_with_opts_reports_bind_error() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let bind_error = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap_err();
+
+    let opts = ServerOpts {
+        port,
+        ..Default::default()
+    };
+    let panic = std::panic::catch_unwind(|| Server::new_with_opts(opts)).unwrap_err();
+    let message = panic.downcast_ref::<String>().unwrap();
+
+    assert!(message.contains(&bind_error.to_string()), "{}", message);
+}
+
+#[tokio::test]
+async fn test_server_with_opts_reports_bind_error_async() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let bind_error = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap_err();
+
+    let opts = ServerOpts {
+        port,
+        ..Default::default()
+    };
+    let panic = tokio::spawn(Server::new_with_opts_async(opts))
+        .await
+        .unwrap_err()
+        .into_panic();
+    let message = panic.downcast_ref::<String>().unwrap();
+
+    assert!(message.contains(&bind_error.to_string()), "{}", message);
+}
+
+#[test]
 fn test_expect() {
     let mut s = Server::new();
     let host = s.host_with_port();
