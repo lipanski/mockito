@@ -300,7 +300,7 @@ impl Server {
         let state = Arc::new(RwLock::new(State::new()));
         let address = opts.address();
         let assert_on_drop = opts.assert_on_drop;
-        let (address_sender, address_receiver) = mpsc::channel::<SocketAddr>();
+        let (address_sender, address_receiver) = mpsc::channel::<Result<SocketAddr, Error>>();
         let runtime = runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -314,7 +314,7 @@ impl Server {
 
         let address = address_receiver
             .recv()
-            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))?;
+            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))??;
 
         let server = Server {
             address,
@@ -332,7 +332,7 @@ impl Server {
         let state = Arc::new(RwLock::new(State::new()));
         let address = opts.address();
         let assert_on_drop = opts.assert_on_drop;
-        let (address_sender, address_receiver) = mpsc::channel::<SocketAddr>();
+        let (address_sender, address_receiver) = mpsc::channel::<Result<SocketAddr, Error>>();
         let runtime = runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -346,7 +346,7 @@ impl Server {
 
         let address = address_receiver
             .recv()
-            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))?;
+            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))??;
 
         let server = Server {
             address,
@@ -359,18 +359,28 @@ impl Server {
 
     async fn bind_server(
         address: SocketAddr,
-        address_sender: mpsc::Sender<SocketAddr>,
+        address_sender: mpsc::Sender<Result<SocketAddr, Error>>,
         state: Arc<RwLock<State>>,
     ) -> Result<(), Error> {
-        let listener = TcpListener::bind(address)
-            .await
-            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))?;
+        let bound = async {
+            let listener = TcpListener::bind(address).await?;
+            let address = listener.local_addr()?;
+            Ok::<_, std::io::Error>((listener, address))
+        }
+        .await;
 
-        let address = listener
-            .local_addr()
-            .map_err(|err| Error::new_with_context(ErrorKind::ServerFailure, err))?;
-
-        address_sender.send(address).unwrap();
+        let listener = match bound {
+            Ok((listener, address)) => {
+                address_sender.send(Ok(address)).unwrap();
+                listener
+            }
+            Err(err) => {
+                // Hand the error over to the caller instead of panicking in the server thread
+                let _ = address_sender
+                    .send(Err(Error::new_with_context(ErrorKind::ServerFailure, err)));
+                return Ok(());
+            }
+        };
 
         while let Ok((stream, _)) = listener.accept().await {
             let mutex = state.clone();
