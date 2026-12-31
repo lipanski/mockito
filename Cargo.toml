@@ -16,7 +16,7 @@ rust-version = "1.85.0"
 [dependencies]
 assert-json-diff = "2.0"
 bytes = "1"
-colored = { version = ">=2.0, <=3", optional = true }
+colored = { package = "tinto", version = "0.1", optional = true }
 futures-core = "0.3"
 http = "1"
 http-body = "1"
