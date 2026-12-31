@@ -138,7 +138,10 @@ impl PartialEq for InnerMock {
 pub struct Mock {
     state: Arc<RwLock<State>>,
     inner: InnerMock,
-    /// Used to warn of mocks missing a `.create()` call. See issue #112
+    /// Set to `true` once the mock is registered on the server.
+    ///
+    /// Used to warn of mocks missing a `.create()` call (see issue #112) and to
+    /// reject any builder calls made after `create()`.
     created: bool,
     assert_on_drop: bool,
 }
@@ -176,6 +179,19 @@ impl Mock {
     }
 
     ///
+    /// Panics if the mock has already been registered on the server.
+    ///
+    /// Builder methods are only meant to be called before `Mock::create()`.
+    ///
+    #[track_caller]
+    fn ensure_not_created(&self) {
+        assert!(
+            !self.created,
+            "Cannot modify a mock after it has been created"
+        );
+    }
+
+    ///
     /// Allows matching against the query part when responding with a mock.
     ///
     /// Note that you can also specify the query as part of the path argument
@@ -210,7 +226,10 @@ impl Mock {
     ///   .create();
     /// ```
     ///
+    #[track_caller]
     pub fn match_query<M: Into<Matcher>>(mut self, query: M) -> Self {
+        self.ensure_not_created();
+
         let new_path = match &self.inner.path {
             PathAndQueryMatcher::Unified(matcher) => {
                 PathAndQueryMatcher::Split(Box::new(matcher.clone()), Box::new(query.into()))
@@ -252,6 +271,8 @@ impl Mock {
     ///
     #[track_caller]
     pub fn match_header<T: IntoHeaderName, M: Into<Matcher>>(mut self, field: T, value: M) -> Self {
+        self.ensure_not_created();
+
         self.inner
             .headers
             .append(field.into_header_name(), value.into());
@@ -297,7 +318,10 @@ impl Mock {
     /// s.mock("POST", "/").match_body(&mut f_read).create();
     /// ```
     ///
+    #[track_caller]
     pub fn match_body<M: Into<Matcher>>(mut self, body: M) -> Self {
+        self.ensure_not_created();
+
         self.inner.body = body.into();
 
         self
@@ -324,10 +348,13 @@ impl Mock {
     ///     .create();
     /// ```
     ///
+    #[track_caller]
     pub fn match_request<F>(mut self, request_matcher: F) -> Self
     where
         F: Fn(&Request) -> bool + Send + Sync + 'static,
     {
+        self.ensure_not_created();
+
         self.inner.request_matcher = request_matcher.into();
 
         self
@@ -346,6 +373,8 @@ impl Mock {
     ///
     #[track_caller]
     pub fn with_status(mut self, status: usize) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.status = ResponseStatusCode::StatusCode(
             StatusCode::from_u16(status as u16)
                 .map_err(|_| Error::new_with_context(ErrorKind::InvalidStatusCode, status))
@@ -383,6 +412,8 @@ impl Mock {
         mut self,
         callback: impl Fn(&Request) -> usize + Send + Sync + 'static,
     ) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.status =
             ResponseStatusCode::FnWithRequest(Arc::new(move |req| callback(req)));
         self
@@ -399,7 +430,10 @@ impl Mock {
     /// s.mock("GET", "/").with_header("content-type", "application/json");
     /// ```
     ///
+    #[track_caller]
     pub fn with_header<T: IntoHeaderName>(mut self, field: T, value: &str) -> Self {
+        self.ensure_not_created();
+
         self.inner
             .response
             .headers
@@ -432,11 +466,14 @@ impl Mock {
     /// });
     /// ```
     ///
+    #[track_caller]
     pub fn with_header_from_request<T: IntoHeaderName>(
         mut self,
         field: T,
         callback: impl Fn(&Request) -> String + Send + Sync + 'static,
     ) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.headers.append(
             field.into_header_name(),
             Header::FnWithRequest(Arc::new(move |req| callback(req))),
@@ -455,7 +492,10 @@ impl Mock {
     /// s.mock("GET", "/").with_body("hello world");
     /// ```
     ///
+    #[track_caller]
     pub fn with_body<StrOrBytes: AsRef<[u8]>>(mut self, body: StrOrBytes) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.body = Body::Bytes(Bytes::from(body.as_ref().to_owned()));
         self
     }
@@ -478,10 +518,13 @@ impl Mock {
     /// s.mock("GET", "/").with_chunked_body(|w| w.write_all(b"hello world"));
     /// ```
     ///
+    #[track_caller]
     pub fn with_chunked_body(
         mut self,
         callback: impl Fn(&mut dyn io::Write) -> io::Result<()> + Send + Sync + 'static,
     ) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.body = Body::FnWithWriter(Arc::new(callback));
         self
     }
@@ -490,6 +533,7 @@ impl Mock {
     /// **DEPRECATED:** Replaced by `Mock::with_chunked_body`.
     ///
     #[deprecated(since = "1.0.0", note = "Use `Mock::with_chunked_body` instead")]
+    #[track_caller]
     pub fn with_body_from_fn(
         self,
         callback: impl Fn(&mut dyn io::Write) -> io::Result<()> + Send + Sync + 'static,
@@ -521,10 +565,13 @@ impl Mock {
     /// });
     /// ```
     ///
+    #[track_caller]
     pub fn with_body_from_request(
         mut self,
         callback: impl Fn(&Request) -> Vec<u8> + Send + Sync + 'static,
     ) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.body =
             Body::FnWithRequest(Arc::new(move |req| Bytes::from(callback(req))));
         self
@@ -544,6 +591,8 @@ impl Mock {
     ///
     #[track_caller]
     pub fn with_body_from_file(mut self, path: impl AsRef<Path>) -> Self {
+        self.ensure_not_created();
+
         self.inner.response.body = Body::Bytes(
             std::fs::read(path)
                 .map_err(|_| Error::new(ErrorKind::FileNotFound))
@@ -559,7 +608,10 @@ impl Mock {
     /// Defaults to 1 request.
     ///
     #[allow(clippy::missing_const_for_fn)]
+    #[track_caller]
     pub fn expect(mut self, hits: usize) -> Self {
+        self.ensure_not_created();
+
         self.inner.expected_hits_at_least = Some(hits);
         self.inner.expected_hits_at_most = Some(hits);
         self
@@ -569,7 +621,10 @@ impl Mock {
     /// Sets the minimum amount of requests that this mock is supposed to receive.
     /// This is only enforced when calling the `assert` method.
     ///
+    #[track_caller]
     pub fn expect_at_least(mut self, hits: usize) -> Self {
+        self.ensure_not_created();
+
         self.inner.expected_hits_at_least = Some(hits);
         if self.inner.expected_hits_at_most.is_some()
             && self.inner.expected_hits_at_most < self.inner.expected_hits_at_least
@@ -583,7 +638,10 @@ impl Mock {
     /// Sets the maximum amount of requests that this mock is supposed to receive.
     /// This is only enforced when calling the `assert` method.
     ///
+    #[track_caller]
     pub fn expect_at_most(mut self, hits: usize) -> Self {
+        self.ensure_not_created();
+
         self.inner.expected_hits_at_most = Some(hits);
         if self.inner.expected_hits_at_least.is_some()
             && self.inner.expected_hits_at_least > self.inner.expected_hits_at_most
@@ -673,7 +731,10 @@ impl Mock {
     /// s.mock("GET", "/").with_body("hello world").create();
     /// ```
     ///
+    #[track_caller]
     pub fn create(mut self) -> Mock {
+        self.ensure_not_created();
+
         let remote_mock = RemoteMock::new(self.inner.clone());
         let state = self.state.clone();
         let mut state = state.write().unwrap();
@@ -688,6 +749,8 @@ impl Mock {
     /// Same as `Mock::create` but async.
     ///
     pub async fn create_async(mut self) -> Mock {
+        self.ensure_not_created();
+
         let remote_mock = RemoteMock::new(self.inner.clone());
         let state = self.state.clone();
         let mut state = state.write().unwrap();
