@@ -2442,3 +2442,26 @@ async fn test_join_all_async() {
 
     let _results = futures::future::join_all(futures).await;
 }
+
+#[test]
+fn test_match_body_with_json_and_invalid_json_body() {
+    let mut s = Server::new();
+    s.mock("POST", "/")
+        .match_body(Matcher::Json(json!({"hello":"world"})))
+        .create();
+    s.mock("POST", "/partial")
+        .match_body(Matcher::PartialJsonString(
+            "{\"hello\":\"world\"}".to_string(),
+        ))
+        .create();
+
+    let (status, _, _) = request_with_body(s.host_with_port(), "POST /", "", "not json");
+    assert_eq!("HTTP/1.1 501 Not Implemented\r\n", status);
+
+    let (status, _, _) = request_with_body(s.host_with_port(), "POST /partial", "", "");
+    assert_eq!("HTTP/1.1 501 Not Implemented\r\n", status);
+
+    let (status, _, _) =
+        request_with_body(s.host_with_port(), "POST /", "", r#"{"hello":"world"}"#);
+    assert_eq!("HTTP/1.1 200 OK\r\n", status);
+}

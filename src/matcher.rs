@@ -159,24 +159,36 @@ impl Matcher {
             Matcher::Exact(ref value) => value == other,
             Matcher::Binary(_) => false,
             Matcher::Regex(ref regex) => Regex::new(regex).unwrap().is_match(other),
-            Matcher::Json(ref json_obj) => {
-                let other: serde_json::Value = serde_json::from_str(other).unwrap();
-                *json_obj == other
-            }
+            // A body that is not valid JSON simply does not match; it must
+            // not panic the server task handling the request.
+            Matcher::Json(ref json_obj) => serde_json::from_str::<serde_json::Value>(other)
+                .map(|other| *json_obj == other)
+                .unwrap_or(false),
             Matcher::JsonString(ref value) => {
-                let value: serde_json::Value = serde_json::from_str(value).unwrap();
-                let other: serde_json::Value = serde_json::from_str(other).unwrap();
-                value == other
+                match (
+                    serde_json::from_str::<serde_json::Value>(value),
+                    serde_json::from_str::<serde_json::Value>(other),
+                ) {
+                    (Ok(value), Ok(other)) => value == other,
+                    _ => false,
+                }
             }
-            Matcher::PartialJson(ref json_obj) => {
-                let actual: serde_json::Value = serde_json::from_str(other).unwrap();
-                let expected = json_obj.clone();
-                assert_json_matches_no_panic(&actual, &expected, compare_json_config).is_ok()
-            }
+            Matcher::PartialJson(ref json_obj) => serde_json::from_str::<serde_json::Value>(other)
+                .map(|actual| {
+                    assert_json_matches_no_panic(&actual, json_obj, compare_json_config).is_ok()
+                })
+                .unwrap_or(false),
             Matcher::PartialJsonString(ref value) => {
-                let expected: serde_json::Value = serde_json::from_str(value).unwrap();
-                let actual: serde_json::Value = serde_json::from_str(other).unwrap();
-                assert_json_matches_no_panic(&actual, &expected, compare_json_config).is_ok()
+                match (
+                    serde_json::from_str::<serde_json::Value>(value),
+                    serde_json::from_str::<serde_json::Value>(other),
+                ) {
+                    (Ok(expected), Ok(actual)) => {
+                        assert_json_matches_no_panic(&actual, &expected, compare_json_config)
+                            .is_ok()
+                    }
+                    _ => false,
+                }
             }
             Matcher::UrlEncoded(ref expected_field, ref expected_value) => {
                 serde_urlencoded::from_str::<HashMap<String, String>>(other)
