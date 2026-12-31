@@ -2138,6 +2138,24 @@ fn test_missing_create_good() {
 }
 
 #[test]
+#[should_panic(expected = "Cannot modify a mock after it has been created")]
+fn test_builder_after_create_panics() {
+    let mut s = Server::new();
+    let m = s.mock("GET", "/").create();
+
+    m.with_body("hello");
+}
+
+#[test]
+#[should_panic(expected = "Cannot modify a mock after it has been created")]
+fn test_double_create_panics() {
+    let mut s = Server::new();
+    let m = s.mock("GET", "/").create();
+
+    m.create();
+}
+
+#[test]
 fn test_same_endpoint_different_responses() {
     let mut s = Server::new();
     let host = s.host_with_port();
