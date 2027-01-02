@@ -2,7 +2,6 @@ use crate::request::Request;
 use assert_json_diff::{assert_json_matches_no_panic, CompareMode};
 use http::header::HeaderValue;
 use regex::Regex;
-use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
 use std::io;
@@ -191,8 +190,10 @@ impl Matcher {
                 }
             }
             Matcher::UrlEncoded(ref expected_field, ref expected_value) => {
-                serde_urlencoded::from_str::<HashMap<String, String>>(other)
-                    .map(|params: HashMap<_, _>| {
+                // A `Vec` keeps every pair when a key is repeated, a `HashMap` would keep
+                // only the last one.
+                serde_urlencoded::from_str::<Vec<(String, String)>>(other)
+                    .map(|params| {
                         params.into_iter().any(|(ref field, ref value)| {
                             field == expected_field && value == expected_value
                         })
