@@ -70,7 +70,7 @@ fn bench_match_simple_mock(b: &mut Bencher) {
     let _m = s.mock("GET", "/").with_body("test").create();
 
     b.iter(|| {
-        let (status_line, _, _) = request(&s.host_with_port(), "GET /", "");
+        let (status_line, _, _) = request(s.host_with_port(), "GET /", "");
         assert!(status_line.starts_with("HTTP/1.1 200"));
     })
 }

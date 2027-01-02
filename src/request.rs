@@ -91,9 +91,8 @@ impl Request {
     pub(crate) fn formatted(&self) -> String {
         let mut formatted = format!(
             "\r\n{} {}\r\n",
-            &self.inner.method(),
-            &self
-                .inner
+            self.inner.method(),
+            self.inner
                 .uri()
                 .path_and_query()
                 .map(|pq| pq.as_str())
@@ -110,7 +109,7 @@ impl Request {
 
         if let Some(body) = &self.body {
             if !body.is_empty() {
-                formatted.push_str(&format!("{}\r\n", &String::from_utf8_lossy(body)));
+                formatted.push_str(&format!("{}\r\n", String::from_utf8_lossy(body)));
             }
         }
 
