@@ -1904,6 +1904,24 @@ fn test_match_partial_query_by_urlencoded() {
 }
 
 #[test]
+fn test_match_partial_query_by_urlencoded_with_repeated_key() {
+    let mut s = Server::new();
+    let host = s.host_with_port();
+    s.mock("GET", "/hello")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("id".into(), "1".into()),
+            Matcher::UrlEncoded("id".into(), "2".into()),
+        ]))
+        .create();
+
+    let (status_line, _, _) = request(&host, "GET /hello?id=1&id=2", "");
+    assert_eq!("HTTP/1.1 200 OK\r\n", status_line);
+
+    let (status_line, _, _) = request(&host, "GET /hello?id=1&id=3", "");
+    assert_eq!("HTTP/1.1 501 Not Implemented\r\n", status_line);
+}
+
+#[test]
 fn test_match_partial_query_by_regex_all_of() {
     let mut s = Server::new();
     let host = s.host_with_port();
